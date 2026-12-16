@@ -282,7 +282,7 @@
 <script>
 "use strict";
 /* ================= i18n ================= */
-var LANG = "zh";
+var LANG = (new URLSearchParams(location.search).get("lang") === "zh" || ((navigator.language||"").toLowerCase().indexOf("zh") === 0 && new URLSearchParams(location.search).get("lang") !== "en")) ? "zh" : "en";
 var STR = {
   zh:{
     brand:"坦克工厂", bolts:"螺栓", gems:"宝石", medals:"勋章", workshop:"装配车间",
