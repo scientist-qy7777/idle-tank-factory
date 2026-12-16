@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Idle Tank Factory</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#141a21; --bg2:#1b232e; --panel:#222d3a; --panel2:#2a3747;
+    --steel:#33445a; --line:#3d5069; --ink:#eef3f8; --muted:#9db0c4;
+    --amber:#ffb02e; --amber2:#ff8a1e; --teal:#2ee6c8; --green:#7ee787;
+    --red:#ff6b5e; --cyan:#53c7f0; --gold:#ffd94d;
+    --radius:14px;
+  }
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Trebuchet MS","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:
+      radial-gradient(900px 500px at 50% -10%, #2b3d55 0%, transparent 60%),
+      repeating-linear-gradient(0deg, transparent 0 39px, rgba(120,160,210,.05) 39px 40px),
+      repeating-linear-gradient(90deg, transparent 0 39px, rgba(120,160,210,.05) 39px 40px),
+      linear-gradient(180deg,var(--bg2),var(--bg));
+    color:var(--ink); min-height:100vh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    user-select:none; -webkit-user-select:none;
+  }
+  button{font-family:inherit;cursor:pointer;border:none;color:inherit;background:none;min-height:40px;}
+  button:disabled{cursor:not-allowed;opacity:.45;}
+  .wrap{max-width:1120px;margin:0 auto;padding:10px 12px 26px;}
+
+  /* ---------- HUD ---------- */
+  .hud{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;}
+  .brand{display:flex;align-items:center;gap:9px;padding:6px 12px 6px 8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);}
+  .brand .gear{width:34px;height:34px;flex:none;animation:spin 14s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .brand b{font-size:17px;letter-spacing:.4px;line-height:1.05;display:block;}
+  .brand span{font-size:11px;color:var(--muted);letter-spacing:1.6px;text-transform:uppercase;}
+  .stat{flex:1 1 118px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:6px 12px;display:flex;flex-direction:column;justify-content:center;min-width:104px;}
+  .stat .lab{font-size:11px;color:var(--muted);letter-spacing:1px;display:flex;align-items:center;gap:5px;text-transform:uppercase;}
+  .stat .val{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;}
+  .stat .sub{font-size:12px;color:var(--teal);font-variant-numeric:tabular-nums;}
+  .stat svg{width:15px;height:15px;flex:none;}
+  .hudbtns{display:flex;gap:8px;}
+  .iconbtn{width:46px;min-height:46px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;}
+  .iconbtn:active{transform:translateY(1px);}
+  .iconbtn svg{width:20px;height:20px;}
+
+  /* ---------- Objective ---------- */
+  .objective{margin-top:9px;background:linear-gradient(90deg,rgba(255,176,46,.16),rgba(255,176,46,.04));border:1px solid rgba(255,176,46,.45);border-radius:var(--radius);padding:9px 14px;display:flex;align-items:center;gap:11px;font-size:15px;}
+  .objective .flag{flex:none;width:26px;height:26px;border-radius:8px;background:var(--amber);color:#231600;display:flex;align-items:center;justify-content:center;font-weight:900;}
+  .objective b{color:var(--amber);}
+  .objective .reward{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap;}
+
+  /* ---------- Layout ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,624px) 372px;gap:12px;margin-top:12px;align-items:start;justify-content:center;}
+  @media (max-width:880px){.layout{grid-template-columns:minmax(0,1fr);}}
+
+  /* ---------- Factory ---------- */
+  .factory{background:linear-gradient(180deg,#263444,#1d2836);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.35);}
+  .hazard{height:12px;background:repeating-linear-gradient(45deg,var(--amber) 0 16px,#1c232e 16px 32px);}
+  .factory-head{display:flex;align-items:center;gap:10px;padding:11px 14px 4px;}
+  .factory-head h2{margin:0;font-size:16px;letter-spacing:1.4px;text-transform:uppercase;}
+  .factory-head .bays{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;}
+  .gridwrap{position:relative;padding:10px 14px 4px;}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;}
+  .cell{
+    position:relative;aspect-ratio:1.16/1;border-radius:12px;
+    background:
+      radial-gradient(circle 3px at 9px 9px,#5a718c 98%,transparent),
+      radial-gradient(circle 3px at calc(100% - 9px) 9px,#5a718c 98%,transparent),
+      radial-gradient(circle 3px at 9px calc(100% - 9px),#5a718c 98%,transparent),
+      radial-gradient(circle 3px at calc(100% - 9px) calc(100% - 9px),#5a718c 98%,transparent),
+      linear-gradient(180deg,#2e3f55,#243144);
+    border:1px solid #41597a;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.06), inset 0 -8px 14px rgba(0,0,0,.28);
+    display:flex;align-items:center;justify-content:center;touch-action:none;
+  }
+  .cell.empty::after{content:"+";font-size:26px;font-weight:300;color:rgba(160,190,225,.28);}
+  .cell.selected{outline:3px solid var(--amber);outline-offset:-1px;box-shadow:0 0 0 3px rgba(255,176,46,.25), inset 0 -8px 14px rgba(0,0,0,.28);}
+  .cell.mergeable{outline:3px solid var(--green);outline-offset:-1px;animation:pulse .8s ease-in-out infinite alternate;}
+  .cell.droptarget{outline:3px dashed var(--teal);outline-offset:-1px;}
+  @keyframes pulse{from{box-shadow:0 0 0 2px rgba(126,231,135,.15);}to{box-shadow:0 0 0 6px rgba(126,231,135,.35);}}
+  .tank{width:103%;pointer-events:none;animation:bob 2.6s ease-in-out infinite;}
+  .tank svg{width:100%;height:auto;display:block;filter:drop-shadow(0 5px 4px rgba(0,0,0,.4));}
+  @keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-2.5px);}}
+  .tank.spawn{animation:spawn .32s cubic-bezier(.2,1.6,.4,1);}
+  @keyframes spawn{from{transform:scale(.3) translateY(14px);opacity:0;}to{transform:scale(1) translateY(0);opacity:1;}}
+  .lvbadge{position:absolute;top:5px;left:6px;background:rgba(10,16,24,.82);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:11.5px;font-weight:800;border-radius:7px;padding:1px 6px;pointer-events:none;font-variant-numeric:tabular-nums;}
+  .prodbadge{position:absolute;bottom:5px;right:6px;color:var(--teal);font-size:11px;font-weight:700;pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000;}
+  .dragghost{position:fixed;z-index:80;width:104px;pointer-events:none;transform:translate(-50%,-62%) scale(1.08);filter:drop-shadow(0 14px 12px rgba(0,0,0,.55));}
+  .dragghost svg{width:100%;height:auto;display:block;}
+  .floaty{position:absolute;z-index:30;font-weight:900;color:var(--amber);text-shadow:0 2px 3px rgba(0,0,0,.6);pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .particle{position:absolute;z-index:29;width:8px;height:8px;border-radius:2px;pointer-events:none;}
+
+  .conveyor{height:30px;margin:8px 0 0;background:
+      radial-gradient(circle 7px at 15px 50%,#4b617c 96%,transparent) 0 0/46px 100% repeat-x,
+      linear-gradient(180deg,#394c63,#222f42);
+    border-top:2px solid #4b617c;position:relative;overflow:hidden;}
+  .conveyor::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 22px,rgba(255,255,255,.07) 22px 30px);animation:belt 1.1s linear infinite;}
+  @keyframes belt{to{background-position:46px 0;}}
+
+  .selectedbar{min-height:46px;display:flex;align-items:center;gap:10px;padding:7px 14px;font-size:14px;color:var(--muted);}
+  .selectedbar b{color:var(--ink);}
+  .selectedbar .sell{margin-left:auto;background:#3a2b33;border:1px solid #7a4653;color:#ffb3ab;border-radius:10px;padding:0 14px;font-weight:800;min-height:38px;}
+
+  /* ---------- Controls ---------- */
+  .controls{padding:2px 14px 14px;display:flex;flex-direction:column;gap:9px;}
+  .buyrow{display:flex;gap:9px;}
+  .buybtn{flex:1.5;border-radius:14px;background:linear-gradient(180deg,#ffc44d,var(--amber2));color:#2a1800;font-weight:900;font-size:18px;padding:10px 8px;box-shadow:0 5px 0 #9c5a08,0 10px 18px rgba(0,0,0,.35);line-height:1.2;}
+  .buybtn:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #9c5a08;}
+  .buybtn small{display:block;font-size:13px;font-weight:800;opacity:.85;font-variant-numeric:tabular-nums;}
+  .clickbtn{flex:1;border-radius:14px;background:linear-gradient(180deg,#3d5a7d,#2c425e);border:1px solid #55779f;font-weight:900;font-size:16px;padding:10px 8px;box-shadow:0 5px 0 #1b2a3e;line-height:1.2;color:var(--ink);}
+  .clickbtn:active{transform:translateY(3px);box-shadow:0 2px 0 #1b2a3e;}
+  .clickbtn small{display:block;font-size:13px;color:var(--teal);font-variant-numeric:tabular-nums;}
+  .subrow{display:flex;gap:9px;align-items:stretch;flex-wrap:wrap;}
+  .tierchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+  .tierchips .lab{font-size:12.5px;color:var(--muted);}
+  .chip{min-height:38px;padding:0 13px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:800;font-size:14px;}
+  .chip.on{background:var(--amber);color:#2a1800;border-color:var(--amber);}
+  .overdrive{margin-left:auto;position:relative;overflow:hidden;border-radius:10px;background:#14352f;border:1px solid #1f7a68;color:var(--teal);font-weight:900;padding:0 16px;font-size:14.5px;min-height:42px;}
+  .overdrive .fill{position:absolute;inset:0;background:rgba(46,230,200,.22);transform-origin:left;pointer-events:none;}
+  .overdrive span{position:relative;}
+  .overdrive.active{background:#0e4d40;color:#bafff2;}
+  .hint{font-size:13px;color:var(--muted);text-align:center;padding:0 6px;}
+
+  /* ---------- Side panel ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;}
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);background:#1a2431;}
+  .tab{min-height:48px;font-weight:800;font-size:14.5px;color:var(--muted);border-bottom:3px solid transparent;padding:4px 2px;}
+  .tab.on{color:var(--amber);border-bottom-color:var(--amber);background:var(--panel);}
+  .tabbody{padding:12px;max-height:760px;overflow-y:auto;}
+  @media (max-width:880px){.tabbody{max-height:none;overflow:visible;}}
+  .secttl{font-size:12.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);margin:14px 2px 8px;}
+  .secttl:first-child{margin-top:2px;}
+  .upg{display:flex;gap:11px;align-items:center;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:10px 11px;margin-bottom:8px;min-height:64px;}
+  .upg:active:not(:disabled){transform:translateY(1px);}
+  .upg .ico{flex:none;width:44px;height:44px;border-radius:11px;display:flex;align-items:center;justify-content:center;}
+  .upg .ico svg{width:26px;height:26px;}
+  .upg .info{flex:1;min-width:0;}
+  .upg .name{font-weight:800;font-size:15px;}
+  .upg .name .lvl{color:var(--amber);font-size:12.5px;margin-left:5px;font-variant-numeric:tabular-nums;}
+  .upg .desc{font-size:13px;color:var(--muted);line-height:1.35;margin-top:1px;}
+  .upg .cost{flex:none;text-align:right;font-weight:900;font-variant-numeric:tabular-nums;font-size:15px;}
+  .upg .cost small{display:block;font-weight:700;color:var(--muted);font-size:11px;letter-spacing:.6px;}
+  .upg.cant .cost{color:var(--red);}
+  .upg.maxed{opacity:.65;}
+  .contract{background:linear-gradient(180deg,#2c3a4e,#26334a);border:1px solid var(--line);border-radius:13px;padding:11px;margin-bottom:9px;display:flex;gap:11px;align-items:center;}
+  .contract .ctank{width:76px;flex:none;}
+  .contract .ctank svg{width:100%;height:auto;display:block;}
+  .contract .info{flex:1;min-width:0;}
+  .contract .name{font-weight:800;font-size:15px;}
+  .contract .rew{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .contract .rew b{color:var(--cyan);}
+  .contract .rew .b{color:var(--amber);font-weight:800;}
+  .deliver{flex:none;background:linear-gradient(180deg,#8be89a,#4caf68);color:#0c2b14;font-weight:900;border-radius:11px;padding:0 15px;min-height:46px;font-size:15px;box-shadow:0 4px 0 #2e7a44;}
+  .deliver:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #2e7a44;}
+  .reroll{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:11px;font-weight:800;min-height:44px;}
+  .prestigebox{text-align:center;padding:8px 6px 2px;}
+  .prestigebox .medal{width:74px;height:74px;margin:0 auto;}
+  .prestigebox p{color:var(--muted);font-size:14px;line-height:1.55;margin:9px 0;}
+  .prestigebox .gain{font-size:30px;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums;}
+  .bigbtn{width:100%;border-radius:13px;background:linear-gradient(180deg,#ffe066,#f5b921);color:#33230a;font-weight:900;font-size:17px;padding:13px;box-shadow:0 5px 0 #9c7410;margin-top:8px;}
+  .bigbtn:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #9c7410;}
+  .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .statgrid .s{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:9px 11px;}
+  .statgrid .s .l{font-size:12px;color:var(--muted);}
+  .statgrid .s .v{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;}
+  .ach{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid rgba(90,120,160,.18);font-size:14px;}
+  .ach:last-child{border-bottom:none;}
+  .ach .dot{flex:none;width:30px;height:30px;border-radius:50%;background:#2c3a4e;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:900;}
+  .ach.done .dot{background:var(--gold);color:#33230a;border-color:var(--gold);}
+  .ach .rew{margin-left:auto;color:var(--cyan);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .ach:not(.done){color:var(--muted);}
+  .tierlist{display:flex;flex-direction:column;gap:5px;}
+  .tierrow{display:flex;align-items:center;gap:10px;font-size:14px;padding:4px 2px;}
+  .tierrow .tt{width:58px;flex:none;}
+  .tierrow .tt svg{width:100%;height:auto;display:block;}
+  .tierrow .tn{flex:1;font-weight:700;}
+  .tierrow .tp{color:var(--teal);font-variant-numeric:tabular-nums;font-weight:700;}
+  .tierrow.locked{opacity:.4;}
+  .tierrow.locked .tt{filter:grayscale(1) brightness(.6);}
+
+  /* ---------- Toast / modal ---------- */
+  .toasts{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:120;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,460px);pointer-events:none;}
+  .toast{background:rgba(16,24,36,.95);border:1px solid var(--amber);color:var(--ink);border-radius:13px;padding:11px 16px;font-weight:700;font-size:15px;text-align:center;box-shadow:0 12px 28px rgba(0,0,0,.5);animation:toastin .3s cubic-bezier(.2,1.4,.4,1);}
+  .toast.good{border-color:var(--green);}
+  .toast.gem{border-color:var(--cyan);}
+  @keyframes toastin{from{transform:translateY(-16px) scale(.94);opacity:0;}to{transform:none;opacity:1;}}
+  .overlay{position:fixed;inset:0;background:rgba(6,10,16,.72);z-index:110;display:none;align-items:center;justify-content:center;padding:16px;}
+  .overlay.open{display:flex;}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;max-width:480px;width:100%;max-height:88vh;overflow-y:auto;padding:20px;}
+  .modal h3{margin:0 0 10px;font-size:19px;}
+  .modal p,.modal li{color:var(--muted);font-size:14.5px;line-height:1.6;}
+  .modal ul{padding-left:20px;margin:8px 0;}
+  .modal textarea{width:100%;min-height:84px;background:#141d29;border:1px solid var(--line);border-radius:11px;color:var(--ink);padding:10px;font-family:monospace;font-size:12px;resize:vertical;}
+  .modal .row{display:flex;gap:9px;margin-top:12px;flex-wrap:wrap;}
+  .modal .row button{flex:1;border-radius:11px;font-weight:800;min-height:46px;padding:0 12px;}
+  .btn-amber{background:linear-gradient(180deg,#ffc44d,var(--amber2));color:#2a1800;}
+  .btn-ghost{background:var(--panel2);border:1px solid var(--line);}
+  .btn-danger{background:#4a2530;border:1px solid #8a4256;color:#ffb3ab;}
+  @media (prefers-reduced-motion:reduce){
+    .tank,.brand .gear,.conveyor::after,.cell.mergeable{animation:none;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- HUD -->
+  <div class="hud">
+    <div class="brand">
+      <svg class="gear" viewBox="0 0 48 48" aria-hidden="true"><g fill="#ffb02e"><circle cx="24" cy="24" r="10"/><g id="teeth"><rect x="21" y="2" width="6" height="9" rx="2"/></g><use href="#teeth" transform="rotate(45 24 24)"/><use href="#teeth" transform="rotate(90 24 24)"/><use href="#teeth" transform="rotate(135 24 24)"/><use href="#teeth" transform="rotate(180 24 24)"/><use href="#teeth" transform="rotate(225 24 24)"/><use href="#teeth" transform="rotate(270 24 24)"/><use href="#teeth" transform="rotate(315 24 24)"/></g><circle cx="24" cy="24" r="5" fill="#222d3a"/></svg>
+      <div><b id="brandName">坦克工厂</b><span>Idle Tank Factory</span></div>
+    </div>
+    <div class="stat">
+      <div class="lab"><svg viewBox="0 0 24 24"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="#ffb02e"/><circle cx="12" cy="12" r="4.4" fill="#222d3a"/></svg><span data-i18n="bolts">螺栓</span></div>
+      <div class="val" id="hudBolts">0</div>
+      <div class="sub" id="hudRate">+0/s</div>
+    </div>
+    <div class="stat">
+      <div class="lab"><svg viewBox="0 0 24 24"><polygon points="12,2 20,9 12,22 4,9" fill="#53c7f0"/><polygon points="4,9 20,9 12,2" fill="#a8e4fb"/></svg><span data-i18n="gems">宝石</span></div>
+      <div class="val" id="hudGems">0</div>
+      <div class="sub" id="hudMedals" style="color:var(--gold)"></div>
+    </div>
+    <div class="hudbtns">
+      <button class="iconbtn" id="langBtn" aria-label="Language">EN</button>
+      <button class="iconbtn" id="soundBtn" aria-label="Sound"></button>
+      <button class="iconbtn" id="helpBtn" aria-label="Help">?</button>
+      <button class="iconbtn" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button>
+    </div>
+  </div>
+
+  <div class="objective" id="objective"></div>
+
+  <div class="layout">
+    <!-- Factory -->
+    <section class="factory">
+      <div class="hazard"></div>
+      <div class="factory-head">
+        <h2 data-i18n="workshop">装配车间</h2>
+        <span class="bays" id="bayCount"></span>
+      </div>
+      <div class="gridwrap" id="gridWrap">
+        <div class="grid" id="grid"></div>
+      </div>
+      <div class="conveyor"></div>
+      <div class="selectedbar" id="selectedBar"></div>
+      <div class="controls">
+        <div class="buyrow">
+          <button class="buybtn" id="buyBtn"></button>
+          <button class="clickbtn" id="clickBtn"></button>
+        </div>
+        <div class="subrow">
+          <div class="tierchips" id="tierChips"></div>
+          <button class="overdrive" id="odBtn"><span class="fill" id="odFill"></span><span id="odText"></span></button>
+        </div>
+        <div class="hint" data-i18n="hint">拖动坦克到同级坦克上即可合成升级 · 点选两辆同级坦克也可以</div>
+      </div>
+    </section>
+
+    <!-- Side panel -->
+    <section class="panel">
+      <div class="tabs" id="tabs">
+        <button class="tab on" data-tab="upg" data-i18n="tabUpg">升级</button>
+        <button class="tab" data-tab="contract" data-i18n="tabContract">订单</button>
+        <button class="tab" data-tab="prestige" data-i18n="tabPrestige">重生</button>
+        <button class="tab" data-tab="record" data-i18n="tabRecord">图鉴</button>
+      </div>
+      <div class="tabbody" id="tabBody"></div>
+    </section>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<script>
+"use strict";
+/* ================= i18n ================= */
+var LANG = "zh";
+var STR = {
+  zh:{
+    brand:"坦克工厂", bolts:"螺栓", gems:"宝石", medals:"勋章", workshop:"装配车间",
+    hint:"拖动坦克到同级坦克上即可合成升级 · 点选两辆同级坦克也可以",
+    tabUpg:"升级", tabContract:"订单", tabPrestige:"重生", tabRecord:"图鉴",
+    bays:function(a,b){return "车位 "+a+" / "+b;},
+    buy:function(lv){return "购买 Lv"+lv+" 坦克";}, buyCost:function(c){return c+" 螺栓";},
+    assemble:"手工装配", perTap:function(v){return "+"+v+" 螺栓 / 次";},
+    buyTier:"购买等级", overdrive:"超载 ×2", odActive:function(s){return "超载中 ×2 · "+s+"s";},
+    odCd:function(s){return "超载冷却 "+s+"s";},
+    objective:"目标", reward:"奖励",
+    selNone:"点选一辆坦克查看详情，或拖动它与同级坦克合成。",
+    selInfo:function(name,lv,prod){return "<b>"+name+" Lv"+lv+"</b> · 产出 "+prod+" 螺栓/秒";},
+    sell:function(v){return "出售 +"+v;},
+    full:"车间满了！先合成或出售一辆坦克。",
+    noMoney:"螺栓不够，再等等或手工装配。",
+    maxTier:"已经是最高等级的末日坦克了！",
+    merged:function(name,lv){return "合成成功："+name+" Lv"+lv+"！";},
+    newTier:function(name,lv){return "解锁新坦克："+name+" Lv"+lv+"！";},
+    questDone:function(r){return "目标完成！奖励 "+r;},
+    contractDone:function(g,b){return "订单交付！+"+g+" 宝石，+"+b+" 螺栓";},
+    achDone:function(n,g){return "成就达成："+n+"（+"+g+" 宝石）";},
+    upgTitle:"工厂升级", gemTitle:"宝石商店（永久）",
+    lvl:function(n){return "Lv"+n;}, maxed:"已满级", costBolts:"螺栓", costGems:"宝石",
+    contractTitle:"军方订单", deliver:"交付", reroll:"刷新订单（免费）",
+    contractNeed:function(name,lv){return "需要 1 辆 "+name+" Lv"+lv;},
+    contractHave:"车间里已有，可交付", contractLack:"车间里还没有这辆",
+    prestigeTitle:"工厂重生",
+    prestigeDesc:"拆掉整座工厂重新开张，换取勋章。每枚勋章让全部产出与手工装配永久 +12%。宝石、宝石商店与成就保留。",
+    prestigeGain:"本次可得勋章", prestigeNow:function(n){return "现有勋章 "+n+" 枚（产出 ×"+(1+0.12*n).toFixed(2)+"）";},
+    prestigeBtn:"重生换勋章", prestigeNeed:"先多赚些螺栓，攒够至少 1 枚勋章再重生。",
+    prestigeConfirmT:"确定要重生吗？",
+    prestigeConfirm:function(n){return "车间、螺栓和工厂升级将被清空，换取 "+n+" 枚勋章（永久 +"+(n*12)+"% 产出）。宝石与成就保留。";},
+    confirm:"确定", cancel:"取消", close:"关闭",
+    prestigeDone:function(n){return "重生成功！获得 "+n+" 枚勋章，产出大幅提升！";},
+    recordStats:"工厂数据", recordTiers:"坦克图鉴", recordAch:"成就",
+    stEarned:"累计螺栓", stBuys:"购买坦克", stMerges:"合成次数", stContracts:"交付订单",
+    stHighest:"最高等级", stTime:"运营时长", stPrestige:"重生次数", stRate:"当前产出/秒",
+    locked:"？？？", perSec:function(v){return v+"/秒";},
+    helpT:"玩法说明",
+    helpBody:"<ul>"+
+      "<li><b>购买坦克</b>放进车间，每辆坦克每秒自动产出螺栓，等级越高产得越多。</li>"+
+      "<li><b>合成</b>：把坦克拖到同级坦克上（或先后点选两辆），合成高一级坦克，产出翻 3 倍。</li>"+
+      "<li><b>手工装配</b>：点一下赚螺栓，前期攒钱买第一辆坦克全靠它。</li>"+
+      "<li><b>订单</b>：交付指定等级的坦克，换宝石和大笔螺栓。</li>"+
+      "<li><b>升级</b>：提升产出、自动购买、自动合成、扩建车间。</li>"+
+      "<li><b>超载</b>：免费开启 30 秒双倍产出。</li>"+
+      "<li><b>重生</b>：清空工厂换勋章，永久加速，冲向 Lv12 末日坦克！</li></ul>",
+    setT:"设置与存档",
+    setDesc:"导出存档码可以备份进度；换设备时粘贴存档码导入即可继续。",
+    exportBtn:"导出存档码", importBtn:"导入存档码", copied:"存档码已复制！",
+    importOk:"存档导入成功！", importBad:"存档码无效，请检查后重试。",
+    resetBtn:"清空全部进度", resetConfirmT:"真的要清空吗？",
+    resetConfirm:"所有坦克、螺栓、宝石、勋章和成就都会被清零，无法恢复。",
+    resetDone:"进度已清空，重新开张！",
+    odReady:"超载已就绪，点它开启双倍产出！",
+    offline:function(v){return "你不在的时候，工厂产出了 +"+v+" 螺栓";},
+    autoBought:"自动装配机买入一辆坦克",
+    gemShopBought:"购买成功，永久生效！",
+    instantBolts:function(v){return "立即获得 "+v+" 螺栓";},
+    quests:[
+      {t:"购买一辆坦克，与车间里的凑成一对", r:"10 螺栓"},
+      {t:"把两辆 Lv1 合成 Lv2", r:"15 螺栓"},
+      {t:"再买两辆坦克，扩充你的车队", r:"30 螺栓"},
+      {t:"合成出 Lv3 突击坦克", r:"100 螺栓 + 1 宝石"},
+      {t:"交付任意一个军方订单", r:"2 宝石"},
+      {t:"合成出 Lv5 重型坦克", r:"3 宝石"},
+      {t:"累计赚到 10,000 螺栓", r:"3 宝石"},
+      {t:"合成出 Lv7 幻影坦克", r:"5 宝石"},
+      {t:"合成出 Lv9 巨像坦克", r:"8 宝石"},
+      {t:"合成出 Lv12 末日坦克，成为坦克之王！", r:"20 宝石"},
+      {t:"你已是坦克工厂大亨，继续扩产吧！", r:"—"}
+    ],
+    tiers:["侦察坦克","轻型坦克","突击坦克","中型坦克","重型坦克","攻城坦克","幻影坦克","泰坦坦克","巨像坦克","利维坦","军阀坦克","末日坦克"],
+    upgs:{
+      tools:{n:"强化工具", d:"手工装配收益翻倍"},
+      line:{n:"流水线优化", d:"全部坦克产出 +30%"},
+      auto:{n:"自动装配机", d:"自动购买 Lv1 坦克填满空位，升级更快"},
+      crane:{n:"磁力吊车", d:"自动把一对同级坦克合成，升级更快"},
+      bays:{n:"扩建车间", d:"增加 4 个坦克车位"},
+      wrench:{n:"黄金扳手", d:"每次合成额外奖励一大笔螺栓"}
+    },
+    gemUpgs:{
+      gprod:{n:"永恒引擎", d:"全部产出永久 +40%（重生保留）"},
+      gbolts:{n:"螺栓空投", d:"立即获得约 2 分钟的产出"},
+      god:{n:"超载电池", d:"立即开启 60 秒三倍产出"}
+    },
+    achs:["买入 10 辆坦克","买入 50 辆坦克","买入 200 辆坦克","合成 10 次","合成 50 次","合成 150 次",
+          "拥有 Lv4 坦克","拥有 Lv6 坦克","拥有 Lv8 坦克","拥有 Lv10 坦克","拥有 Lv12 末日坦克",
+          "累计赚到 10K 螺栓","累计赚到 1M 螺栓","累计赚到 100M 螺栓","交付 1 个订单","交付 10 个订单","重生 1 次"]
+  },
+  en:{
+    brand:"Tank Factory", bolts:"Bolts", gems:"Gems", medals:"Medals", workshop:"Assembly Bay",
+    hint:"Drag a tank onto a matching tank to merge · or tap two matching tanks",
+    tabUpg:"Upgrades", tabContract:"Orders", tabPrestige:"Prestige", tabRecord:"Codex",
+    bays:function(a,b){return "Bays "+a+" / "+b;},
+    buy:function(lv){return "Buy Lv"+lv+" Tank";}, buyCost:function(c){return c+" bolts";},
+    assemble:"Hand Assemble", perTap:function(v){return "+"+v+" bolts / tap";},
+    buyTier:"Buy tier", overdrive:"Overdrive ×2", odActive:function(s){return "Overdrive ×2 · "+s+"s";},
+    odCd:function(s){return "Overdrive "+s+"s";},
+    objective:"Goal", reward:"Reward",
+    selNone:"Tap a tank for details, or drag it onto a matching tank to merge.",
+    selInfo:function(name,lv,prod){return "<b>"+name+" Lv"+lv+"</b> · "+prod+" bolts/sec";},
+    sell:function(v){return "Sell +"+v;},
+    full:"Bay is full! Merge or sell a tank first.",
+    noMoney:"Not enough bolts yet — wait or hand-assemble.",
+    maxTier:"That's already the max-tier Apocalypse Tank!",
+    merged:function(name,lv){return "Merged: "+name+" Lv"+lv+"!";},
+    newTier:function(name,lv){return "New tank unlocked: "+name+" Lv"+lv+"!";},
+    questDone:function(r){return "Goal complete! Reward: "+r;},
+    contractDone:function(g,b){return "Order delivered! +"+g+" gems, +"+b+" bolts";},
+    achDone:function(n,g){return "Achievement: "+n+" (+"+g+" gems)";},
+    upgTitle:"Factory Upgrades", gemTitle:"Gem Shop (permanent)",
+    lvl:function(n){return "Lv"+n;}, maxed:"MAX", costBolts:"bolts", costGems:"gems",
+    contractTitle:"Army Orders", deliver:"Deliver", reroll:"Reroll orders (free)",
+    contractNeed:function(name,lv){return "Wants 1× "+name+" Lv"+lv;},
+    contractHave:"In your bay — ready!", contractLack:"Not in your bay yet",
+    prestigeTitle:"Rebuild Factory",
+    prestigeDesc:"Tear down the factory and start fresh for medals. Each medal permanently boosts all production and hand assembly by +12%. Gems, gem shop and achievements are kept.",
+    prestigeGain:"Medals on rebuild", prestigeNow:function(n){return "You hold "+n+" medals (production ×"+(1+0.12*n).toFixed(2)+")";},
+    prestigeBtn:"Rebuild for Medals", prestigeNeed:"Earn more bolts first — you need at least 1 medal.",
+    prestigeConfirmT:"Rebuild the factory?",
+    prestigeConfirm:function(n){return "Your bay, bolts and factory upgrades will be cleared for "+n+" medals (permanent +"+(n*12)+"% production). Gems and achievements stay.";},
+    confirm:"Confirm", cancel:"Cancel", close:"Close",
+    prestigeDone:function(n){return "Rebuilt! +"+n+" medals — production boosted!";},
+    recordStats:"Factory Stats", recordTiers:"Tank Codex", recordAch:"Achievements",
+    stEarned:"Total bolts", stBuys:"Tanks bought", stMerges:"Merges", stContracts:"Orders done",
+    stHighest:"Highest tier", stTime:"Time played", stPrestige:"Rebuilds", stRate:"Bolts / sec",
+    locked:"???", perSec:function(v){return v+"/s";},
+    helpT:"How to Play",
+    helpBody:"<ul>"+
+      "<li><b>Buy tanks</b> for your bay — every tank produces bolts each second, higher tiers produce far more.</li>"+
+      "<li><b>Merge</b>: drag a tank onto a matching one (or tap two matching tanks) to fuse them into the next tier, tripling output.</li>"+
+      "<li><b>Hand Assemble</b>: tap for bolts — your early income before the first tank.</li>"+
+      "<li><b>Orders</b>: deliver a tank of the requested tier for gems and a bolt bonus.</li>"+
+      "<li><b>Upgrades</b>: boost output, auto-buy, auto-merge, expand the bay.</li>"+
+      "<li><b>Overdrive</b>: free 30 seconds of double production.</li>"+
+      "<li><b>Prestige</b>: rebuild for medals, permanent speed — chase the Lv12 Apocalypse Tank!</li></ul>",
+    setT:"Settings & Save",
+    setDesc:"Export a save code to back up your progress; paste it on another device to continue.",
+    exportBtn:"Export save code", importBtn:"Import save code", copied:"Save code copied!",
+    importOk:"Save imported!", importBad:"That save code looks invalid.",
+    resetBtn:"Reset all progress", resetConfirmT:"Really reset everything?",
+    resetConfirm:"All tanks, bolts, gems, medals and achievements will be wiped. This cannot be undone.",
+    resetDone:"Progress wiped — fresh start!",
+    odReady:"Overdrive ready — tap it for double production!",
+    offline:function(v){return "While you were away, the factory made +"+v+" bolts";},
+    autoBought:"Auto-assembler bought a tank",
+    gemShopBought:"Purchased — permanent boost active!",
+    instantBolts:function(v){return "Instantly gain "+v+" bolts";},
+    quests:[
+      {t:"Buy a tank to pair with the one in your bay", r:"10 bolts"},
+      {t:"Merge two Lv1 tanks into Lv2", r:"15 bolts"},
+      {t:"Buy two more tanks to grow your fleet", r:"30 bolts"},
+      {t:"Merge up to a Lv3 Striker", r:"100 bolts + 1 gem"},
+      {t:"Deliver any army order", r:"2 gems"},
+      {t:"Merge up to a Lv5 Heavy Tank", r:"3 gems"},
+      {t:"Earn 10,000 total bolts", r:"3 gems"},
+      {t:"Merge up to a Lv7 Phantom", r:"5 gems"},
+      {t:"Merge up to a Lv9 Colossus", r:"8 gems"},
+      {t:"Merge up to the Lv12 Apocalypse Tank!", r:"20 gems"},
+      {t:"You are a tank tycoon — keep expanding!", r:"—"}
+    ],
+    tiers:["Scout","Light Tank","Striker","Medium Tank","Heavy Tank","Siege Tank","Phantom","Titan","Colossus","Leviathan","Warlord","Apocalypse"],
+    upgs:{
+      tools:{n:"Reinforced Tools", d:"Hand assembly pays double"},
+      line:{n:"Assembly Line", d:"All tank production +30%"},
+      auto:{n:"Auto Assembler", d:"Auto-buys Lv1 tanks into empty bays; faster when upgraded"},
+      crane:{n:"Magnet Crane", d:"Auto-merges a matching pair; faster when upgraded"},
+      bays:{n:"Expand Bay", d:"Add 4 more tank bays"},
+      wrench:{n:"Golden Wrench", d:"Every merge pays a big bolt bonus"}
+    },
+    gemUpgs:{
+      gprod:{n:"Eternal Engine", d:"All production +40% forever (kept on rebuild)"},
+      gbolts:{n:"Bolt Airdrop", d:"Instantly gain ~2 minutes of production"},
+      god:{n:"Overdrive Battery", d:"Instant 60s of triple production"}
+    },
+    achs:["Buy 10 tanks","Buy 50 tanks","Buy 200 tanks","Merge 10 times","Merge 50 times","Merge 150 times",
+          "Own a Lv4 tank","Own a Lv6 tank","Own a Lv8 tank","Own a Lv10 tank","Own the Lv12 Apocalypse",
+          "Earn 10K total bolts","Earn 1M total bolts","Earn 100M total bolts","Deliver 1 order","Deliver 10 orders","Rebuild once"]
+  }
+};
+function t(){ return STR[LANG]; }
+
+/* ================= Data ================= */
+var MAXTIER = 12;
+var TIER_COLORS = ["#8a9a5b","#6f9e57","#4f9e6e","#3f9e8f","#3f8f9e","#3f6fbf","#6a5acd","#8e44ad","#b03a6e","#c0392b","#d35400","#e8a812"];
+function tierProd(lv){ return Math.pow(3, lv-1); }
+function shade(hex, f){
+  var n = parseInt(hex.slice(1),16);
+  var r = Math.min(255,Math.max(0,Math.round(((n>>16)&255)*f)));
+  var g = Math.min(255,Math.max(0,Math.round(((n>>8)&255)*f)));
+  var b = Math.min(255,Math.max(0,Math.round((n&255)*f)));
+  return "rgb("+r+","+g+","+b+")";
+}
+function tankSVG(lv){
+  var c = TIER_COLORS[lv-1], dark = shade(c,.62), light = shade(c,1.25);
+  var barrel = Math.min(52, 24 + lv*2.6);
+  var turretX = 46, turretY = 26 - Math.min(6, lv);
+  var s = '<svg viewBox="0 3 120 75" aria-hidden="true">';
+  // antenna / flag for high tiers
+  if (lv >= 7) s += '<line x1="40" y1="'+(turretY+2)+'" x2="34" y2="4" stroke="'+dark+'" stroke-width="2.4"/><circle cx="34" cy="4" r="3" fill="#ffd94d"/>';
+  if (lv >= 11) s += '<polygon points="34,4 46,7 34,11" fill="#ff6b5e"/>';
+  // barrel(s)
+  if (lv >= 8){
+    s += '<rect x="'+(turretX+16)+'" y="'+(turretY+1)+'" width="'+barrel+'" height="5" rx="2" fill="'+dark+'"/>';
+    s += '<rect x="'+(turretX+16)+'" y="'+(turretY+9)+'" width="'+barrel+'" height="5" rx="2" fill="'+dark+'"/>';
+    s += '<rect x="'+(turretX+16+barrel-6)+'" y="'+(turretY-1)+'" width="7" height="9" rx="2" fill="'+shade(c,.45)+'"/>';
+    s += '<rect x="'+(turretX+16+barrel-6)+'" y="'+(turretY+7)+'" width="7" height="9" rx="2" fill="'+shade(c,.45)+'"/>';
+  } else {
+    s += '<rect x="'+(turretX+16)+'" y="'+(turretY+5)+'" width="'+barrel+'" height="6.5" rx="2.5" fill="'+dark+'"/>';
+    s += '<rect x="'+(turretX+16+barrel-6)+'" y="'+(turretY+3)+'" width="7" height="11" rx="2" fill="'+shade(c,.45)+'"/>';
+  }
+  // turret
+  s += '<polygon points="'+(turretX-16)+','+(turretY+16)+' '+(turretX-10)+','+turretY+' '+(turretX+16)+','+turretY+' '+(turretX+22)+','+(turretY+16)+'" fill="'+c+'" stroke="'+dark+'" stroke-width="2"/>';
+  s += '<rect x="'+(turretX-4)+'" y="'+(turretY-6)+'" width="14" height="7" rx="3" fill="'+dark+'"/>';
+  // star insignia
+  s += '<polygon points="'+(turretX+2)+','+(turretY+3)+' '+(turretX+4.4)+','+(turretY+8)+' '+(turretX+9.6)+','+(turretY+8.4)+' '+(turretX+5.6)+','+(turretY+11.4)+' '+(turretX+6.8)+','+(turretY+16)+' '+(turretX+2)+','+(turretY+13.2)+' '+(turretX-2.8)+','+(turretY+16)+' '+(turretX-1.6)+','+(turretY+11.4)+' '+(turretX-5.6)+','+(turretY+8.4)+' '+(turretX-0.4)+','+(turretY+8)+'" fill="rgba(255,255,255,.85)"/>';
+  // hull
+  s += '<polygon points="14,58 24,42 92,42 106,58" fill="'+c+'" stroke="'+dark+'" stroke-width="2"/>';
+  s += '<rect x="24" y="42" width="68" height="6" fill="'+light+'" opacity=".55"/>';
+  if (lv >= 5) s += '<rect x="18" y="50" width="84" height="4" rx="2" fill="'+dark+'" opacity=".7"/>';
+  if (lv >= 10) s += '<polygon points="106,58 116,50 106,46" fill="'+dark+'"/><polygon points="14,58 4,50 14,46" fill="'+dark+'"/>';
+  // tracks
+  s += '<rect x="10" y="56" width="100" height="17" rx="8.5" fill="#232a33" stroke="#11161d" stroke-width="2"/>';
+  var wheels = 4 + Math.min(3, Math.floor(lv/3));
+  for (var i=0;i<wheels;i++){
+    var wx = 24 + i*(72/Math.max(1,wheels-1));
+    s += '<circle cx="'+wx+'" cy="64.5" r="5.6" fill="#3c4756" stroke="#161d26" stroke-width="1.6"/><circle cx="'+wx+'" cy="64.5" r="2" fill="#8fa5bd"/>';
+  }
+  s += '</svg>';
+  return s;
+}
+var UPGS = [
+  {id:"tools",  icon:"tap",   color:"#2c5f8a", base:50,    growth:4.2, max:12},
+  {id:"line",   icon:"bars",  color:"#1f7a68", base:100,   growth:3.1, max:20},
+  {id:"auto",   icon:"clock", color:"#6a5acd", base:300,   growth:2.7, max:8},
+  {id:"crane",  icon:"magnet",color:"#b03a6e", base:2500,  growth:4.6, max:5},
+  {id:"bays",   icon:"grid",  color:"#8a6d1f", base:5000,  growth:18,  max:2},
+  {id:"wrench", icon:"burst", color:"#a85a14", base:400,   growth:3.0, max:10}
+];
+var GEMUPGS = [
+  {id:"gprod",  icon:"bars",  color:"#1f6f8a"},
+  {id:"gbolts", icon:"burst", color:"#8a6d1f"},
+  {id:"god",    icon:"zap",   color:"#1f7a68"}
+];
+function iconSVG(name){
+  var p = {
+    tap:'<path d="M12 3v10M7 8l5 5 5-5" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 20h16" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',
+    bars:'<rect x="4" y="13" width="4" height="7" rx="1" fill="#fff"/><rect x="10" y="9" width="4" height="11" rx="1" fill="#fff"/><rect x="16" y="4" width="4" height="16" rx="1" fill="#fff"/>',
+    clock:'<circle cx="12" cy="12" r="8.5" stroke="#fff" stroke-width="2.6" fill="none"/><path d="M12 7v5l3.5 2" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+    magnet:'<path d="M6 3v8a6 6 0 0 0 12 0V3" stroke="#fff" stroke-width="3.4" fill="none"/><path d="M6 3h4M14 3h4" stroke="#ff8a80" stroke-width="3.4"/>',
+    grid:'<rect x="4" y="4" width="7" height="7" rx="1.5" fill="#fff"/><rect x="13" y="4" width="7" height="7" rx="1.5" fill="#fff" opacity=".65"/><rect x="4" y="13" width="7" height="7" rx="1.5" fill="#fff" opacity=".65"/><rect x="13" y="13" width="7" height="7" rx="1.5" fill="#fff"/>',
+    burst:'<polygon points="12,2 14.5,8.5 21,8 16,12.5 18,19 12,15.5 6,19 8,12.5 3,8 9.5,8.5" fill="#fff"/>',
+    zap:'<polygon points="13,2 4,14 11,14 10,22 20,9.5 13,9.5" fill="#fff"/>'
+  };
+  return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(p[name]||p.burst)+'</svg>';
+}
+var ACH = [
+  {key:"buys", n:10, g:1},{key:"buys", n:50, g:2},{key:"buys", n:200, g:4},
+  {key:"merges", n:10, g:1},{key:"merges", n:50, g:3},{key:"merges", n:150, g:6},
+  {key:"highestEver", n:4, g:1},{key:"highestEver", n:6, g:2},{key:"highestEver", n:8, g:4},
+  {key:"highestEver", n:10, g:7},{key:"highestEver", n:12, g:15},
+  {key:"earnedTotal", n:1e4, g:1},{key:"earnedTotal", n:1e6, g:3},{key:"earnedTotal", n:1e8, g:8},
+  {key:"contracts", n:1, g:1},{key:"contracts", n:10, g:4},{key:"prestiges", n:1, g:3}
+];
+
+/* ================= State ================= */
+function freshState(){
+  return {
+    bolts:25, gems:0, medals:0,
+    grid:[1].concat(new Array(15).fill(0)),
+    buysRun:0, earnedRun:0,
+    upg:{tools:0,line:0,auto:0,crane:0,bays:0,wrench:0},
+    gemProd:0,
+    highestRun:1, highestEver:1,
+    quest:0, contracts:[], achDone:new Array(ACH.length).fill(false),
+    odUntil:0, odCdUntil:0, odMult:2,
+    stats:{buys:0,merges:0,contracts:0,earnedTotal:0,prestiges:0,time:0},
+    sound:true
+  };
+}
+var S = freshState();
+/* localStorage autosave (portal build) */
+try{
+  var _saved = JSON.parse(localStorage.getItem("idleTankFactorySave") || "null");
+  if (_saved && _saved.state && Array.isArray(_saved.state.grid)){
+    var _base = freshState();
+    for (var _k in _base) if (_saved.state[_k] !== undefined) _base[_k] = _saved.state[_k];
+    S = _base;
+  }
+}catch(e){}
+setInterval(function(){ try{ localStorage.setItem("idleTankFactorySave", JSON.stringify({state:S, savedAt:Date.now()})); }catch(e){} }, 5000);
+window.addEventListener("beforeunload", function(){ try{ localStorage.setItem("idleTankFactorySave", JSON.stringify({state:S, savedAt:Date.now()})); }catch(e){} });
+
+var buyTier = 1, selected = -1, tab = "upg";
+var autoTimer = 0, craneTimer = 0, odNotified = true;
+
+/* ================= Derived ================= */
+function bayCount(){ return 16 + 4*S.upg.bays; }
+function tankCount(){ return S.grid.filter(function(x){return x>0;}).length; }
+function emptyIdx(){ for (var i=0;i<bayCount();i++) if (!S.grid[i]) return i; return -1; }
+function odActive(){ return Date.now() < S.odUntil; }
+function prodMult(){
+  return Math.pow(1.3, S.upg.line) * Math.pow(1.4, S.gemProd) *
+         (1 + 0.12*S.medals) * (odActive() ? S.odMult : 1);
+}
+function baseRate(){ var r=0; for (var i=0;i<S.grid.length;i++) if (S.grid[i]) r += tierProd(S.grid[i]); return r; }
+function rate(){ return baseRate() * prodMult(); }
+function clickValue(){ return Math.pow(2, S.upg.tools) * (1 + 0.12*S.medals) * (odActive() ? S.odMult : 1); }
+function buyCost(lv){ return Math.ceil(15 * Math.pow(1.16, S.buysRun) * Math.pow(5, lv-1)); }
+function sellValue(lv){ return Math.floor(15 * Math.pow(5, lv-1) * 0.45); }
+function maxBuyTier(){ return Math.max(1, Math.min(6, S.highestEver - 2)); }
+function upgCost(u){ return Math.ceil(u.base * Math.pow(u.growth, S.upg[u.id])); }
+function prestigeGain(){ return Math.floor(Math.sqrt(S.earnedRun / 20000)); }
+function fmt(n){
+  if (!isFinite(n)) return "∞";
+  if (n < 1000) return String(Math.floor(n));
+  var units = ["K","M","B","T","Qa","Qi","Sx","Sp"];
+  var u = -1;
+  while (n >= 1000 && u < units.length-1){ n /= 1000; u++; }
+  return (n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)) + units[u];
+}
+function fmtTime(sec){
+  sec = Math.floor(sec);
+  var h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = sec%60;
+  return h > 0 ? h+"h "+m+"m" : m+"m "+s+"s";
+}
+
+/* ================= Sound ================= */
+var AC = null;
+function beep(freq, dur, type, vol, delay){
+  if (!S.sound) return;
+  try{
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || "square"; o.frequency.value = freq;
+    var t0 = AC.currentTime + (delay || 0);
+    g.gain.setValueAtTime(vol || 0.05, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }catch(e){}
+}
+function sndBuy(){ beep(660,.09,"square",.045); beep(990,.12,"square",.045,.07); }
+function sndMerge(){ beep(523,.1,"triangle",.07); beep(784,.12,"triangle",.07,.08); beep(1046,.18,"triangle",.07,.16); }
+function sndCoin(){ beep(1318,.08,"sine",.06); beep(1760,.14,"sine",.06,.06); }
+function sndErr(){ beep(160,.16,"sawtooth",.04); }
+function sndTap(){ beep(440 + Math.random()*120,.05,"square",.03); }
+
+/* ================= Toast / fx ================= */
+function toast(msg, cls){
+  var box = document.getElementById("toasts");
+  var el = document.createElement("div");
+  el.className = "toast" + (cls ? " "+cls : "");
+  el.textContent = msg;
+  box.appendChild(el);
+  while (box.children.length > 3) box.removeChild(box.firstChild);
+  setTimeout(function(){ el.style.opacity = "0"; el.style.transition = "opacity .35s"; }, 2600);
+  setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 3050);
+}
+function cellCenter(idx){
+  var grid = document.getElementById("grid"), wrap = document.getElementById("gridWrap");
+  var cell = grid.children[idx]; if (!cell) return null;
+  var cr = cell.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+  return { x: cr.left - wr.left + cr.width/2, y: cr.top - wr.top + cr.height/2 };
+}
+function floatText(idx, text, color, size){
+  var wrap = document.getElementById("gridWrap");
+  var pos = (typeof idx === "number") ? cellCenter(idx) : idx;
+  if (!pos) return;
+  var el = document.createElement("div");
+  el.className = "floaty"; el.textContent = text;
+  el.style.left = pos.x + "px"; el.style.top = (pos.y - 14) + "px";
+  el.style.color = color || "var(--amber)";
+  el.style.fontSize = (size || 17) + "px";
+  el.style.transform = "translate(-50%,-50%)";
+  wrap.appendChild(el);
+  el.animate([
+    { transform:"translate(-50%,-50%) scale(.8)", opacity:0 },
+    { transform:"translate(-50%,-90%) scale(1.12)", opacity:1, offset:.25 },
+    { transform:"translate(-50%,-190%) scale(1)", opacity:0 }
+  ], { duration:1100, easing:"ease-out" }).onfinish = function(){ el.remove(); };
+}
+function burst(idx, color){
+  var wrap = document.getElementById("gridWrap");
+  var pos = cellCenter(idx); if (!pos) return;
+  for (var i=0;i<14;i++){
+    var p = document.createElement("div");
+    p.className = "particle";
+    p.style.background = i % 3 === 0 ? "#ffd94d" : color;
+    p.style.left = pos.x + "px"; p.style.top = pos.y + "px";
+    wrap.appendChild(p);
+    var ang = Math.random()*Math.PI*2, dist = 42 + Math.random()*58;
+    p.animate([
+      { transform:"translate(-50%,-50%) rotate(0deg)", opacity:1 },
+      { transform:"translate("+(Math.cos(ang)*dist-4)+"px,"+(Math.sin(ang)*dist-26)+"px) rotate("+(Math.random()*360)+"deg)", opacity:0 }
+    ], { duration:560 + Math.random()*320, easing:"cubic-bezier(.15,.8,.4,1)" }).onfinish = (function(el){ return function(){ el.remove(); }; })(p);
+  }
+}
+
+/* ================= Contracts ================= */
+function makeContract(){
+  var hi = Math.max(2, S.highestRun);
+  var lv = Math.max(2, hi - (Math.random() < 0.45 ? 1 : 0));
+  lv = Math.min(MAXTIER, lv);
+  return { lv:lv, gems:Math.max(1, lv-1), bolts:Math.round(70 * tierProd(lv) * (1 + 0.3*S.stats.prestiges)) };
+}
+function ensureContracts(){ while (S.contracts.length < 3) S.contracts.push(makeContract()); }
+
+/* ================= Quests & achievements ================= */
+function questMet(q){
+  switch(q){
+    case 0: return S.stats.buys >= 1;
+    case 1: return S.highestEver >= 2;
+    case 2: return S.stats.buys >= 3;
+    case 3: return S.highestEver >= 3;
+    case 4: return S.stats.contracts >= 1;
+    case 5: return S.highestEver >= 5;
+    case 6: return S.stats.earnedTotal >= 10000;
+    case 7: return S.highestEver >= 7;
+    case 8: return S.highestEver >= 9;
+    case 9: return S.highestEver >= 12;
+    default: return false;
+  }
+}
+function grantQuest(q){
+  var rewards = [
+    function(){ S.bolts += 10; }, function(){ S.bolts += 15; }, function(){ S.bolts += 30; },
+    function(){ S.bolts += 100; S.gems += 1; }, function(){ S.gems += 2; },
+    function(){ S.gems += 3; }, function(){ S.gems += 3; }, function(){ S.gems += 5; },
+    function(){ S.gems += 8; }, function(){ S.gems += 20; }
+  ];
+  if (rewards[q]) rewards[q]();
+}
+function checkQuests(){
+  var guard = 0;
+  while (S.quest < 10 && questMet(S.quest) && guard++ < 12){
+    grantQuest(S.quest);
+    toast(t().questDone(t().quests[S.quest].r), "good");
+    sndCoin();
+    S.quest++;
+  }
+  renderObjective();
+}
+function checkAch(){
+  var vals = { buys:S.stats.buys, merges:S.stats.merges, highestEver:S.highestEver,
+               earnedTotal:S.stats.earnedTotal, contracts:S.stats.contracts, prestiges:S.stats.prestiges };
+  for (var i=0;i<ACH.length;i++){
+    if (!S.achDone[i] && vals[ACH[i].key] >= ACH[i].n){
+      S.achDone[i] = true; S.gems += ACH[i].g;
+      toast(t().achDone(t().achs[i], ACH[i].g), "gem");
+      sndCoin();
+    }
+  }
+}
+function afterProgress(){ checkQuests(); checkAch(); }
+
+/* ================= Actions ================= */
+function addBolts(n){ S.bolts += n; S.earnedRun += n; S.stats.earnedTotal += n; }
+function spawnTank(lv, idx){
+  S.grid[idx] = lv;
+  if (lv > S.highestRun) S.highestRun = lv;
+  var isNew = lv > S.highestEver;
+  if (isNew) S.highestEver = lv;
+  return isNew;
+}
+function buyTank(lv, silent){
+  var idx = emptyIdx();
+  if (idx < 0){ if (!silent){ toast(t().full); sndErr(); } return false; }
+  var cost = buyCost(lv);
+  if (S.bolts < cost){ if (!silent){ toast(t().noMoney); sndErr(); } return false; }
+  S.bolts -= cost; S.buysRun++; S.stats.buys++;
+  spawnTank(lv, idx);
+  renderGrid(idx); renderAll(false);
+  if (!silent) sndBuy();
+  afterProgress(); renderAll(false);
+  return true;
+}
+function mergeInto(src, dst){
+  var lv = S.grid[src];
+  if (!lv || S.grid[dst] !== lv || src === dst) return false;
+  if (lv >= MAXTIER){ toast(t().maxTier); sndErr(); return false; }
+  S.grid[src] = 0;
+  var isNew = spawnTank(lv + 1, dst);
+  S.stats.merges++;
+  var bonus = Math.round(tierProd(lv+1) * prodMult() * (2 + 6*S.upg.wrench));
+  if (bonus > 0){ addBolts(bonus); floatText(dst, "+"+fmt(bonus), "var(--amber)", 18); }
+  burst(dst, TIER_COLORS[lv]);
+  toast(isNew ? t().newTier(t().tiers[lv], lv+1) : t().merged(t().tiers[lv], lv+1), "good");
+  sndMerge();
+  if (selected === src || selected === dst) selected = dst;
+  renderGrid(dst); renderAll(false);
+  afterProgress(); renderAll(false);
+  return true;
+}
+function deliverContract(i){
+  var c = S.contracts[i]; if (!c) return;
+  var idx = S.grid.indexOf(c.lv);
+  if (idx < 0){ toast(t().contractLack); sndErr(); return; }
+  S.grid[idx] = 0;
+  if (selected === idx) selected = -1;
+  S.gems += c.gems; addBolts(c.bolts); S.stats.contracts++;
+  S.contracts[i] = makeContract();
+  toast(t().contractDone(c.gems, fmt(c.bolts)), "gem");
+  sndCoin();
+  renderGrid(-1); renderAll(true);
+  afterProgress(); renderAll(true);
+}
+function buyUpgrade(u){
+  if (S.upg[u.id] >= u.max) return;
+  var cost = upgCost(u);
+  if (S.bolts < cost){ toast(t().noMoney); sndErr(); return; }
+  S.bolts -= cost; S.upg[u.id]++;
+  if (u.id === "bays"){
+    while (S.grid.length < bayCount()) S.grid.push(0);
+    renderGrid(-1);
+  }
+  sndBuy(); renderAll(true);
+}
+function buyGemUpgrade(id){
+  if (id === "gprod"){
+    var cost = 5 + 5*S.gemProd;
+    if (S.gems < cost){ sndErr(); return; }
+    S.gems -= cost; S.gemProd++;
+    toast(t().gemShopBought, "gem");
+  } else if (id === "gbolts"){
+    if (S.gems < 3){ sndErr(); return; }
+    S.gems -= 3;
+    var gain = Math.max(500, Math.round(rate() * 120));
+    addBolts(gain);
+    toast(t().instantBolts(fmt(gain)), "good");
+  } else if (id === "god"){
+    if (S.gems < 2){ sndErr(); return; }
+    S.gems -= 2;
+    S.odUntil = Date.now() + 60000; S.odMult = 3; odNotified = false;
+    toast(t().odActive(60), "good");
+  }
+  sndCoin(); renderAll(true); afterProgress();
+}
+function doPrestige(){
+  var gain = prestigeGain();
+  if (gain < 1) return;
+  var keep = { gems:S.gems, medals:S.medals + gain, gemProd:S.gemProd,
+               highestEver:S.highestEver, quest:S.quest, achDone:S.achDone,
+               stats:S.stats, sound:S.sound };
+  S = freshState();
+  S.gems = keep.gems; S.medals = keep.medals; S.gemProd = keep.gemProd;
+  S.highestEver = keep.highestEver; S.quest = keep.quest; S.achDone = keep.achDone;
+  S.stats = keep.stats; S.sound = keep.sound;
+  S.stats.prestiges++;
+  selected = -1; buyTier = 1; autoTimer = 0; craneTimer = 0;
+  ensureContracts();
+  toast(t().prestigeDone(gain), "gem");
+  sndMerge();
+  renderGrid(-1); renderAll(true);
+  afterProgress(); renderAll(true);
+}
+
+/* ================= Rendering ================= */
+var $ = function(id){ return document.getElementById(id); };
+function renderHUD(){
+  $("hudBolts").textContent = fmt(S.bolts);
+  $("hudRate").textContent = "+" + fmt(rate()) + "/s" + (odActive() ? " ×"+S.odMult : "");
+  $("hudGems").textContent = fmt(S.gems);
+  $("hudMedals").textContent = S.medals > 0 ? "★ " + S.medals + " " + t().medals : "";
+  $("bayCount").textContent = t().bays(tankCount(), bayCount());
+  // buy / click buttons
+  var cost = buyCost(buyTier);
+  var bb = $("buyBtn");
+  bb.innerHTML = t().buy(buyTier) + "<small>" + t().buyCost(fmt(cost)) + "</small>";
+  bb.disabled = S.bolts < cost || emptyIdx() < 0;
+  $("clickBtn").innerHTML = t().assemble + "<small>" + t().perTap(fmt(clickValue())) + "</small>";
+  // tier chips
+  var chips = '<span class="lab">' + t().buyTier + '</span>';
+  for (var lv=1; lv<=maxBuyTier(); lv++)
+    chips += '<button class="chip'+(lv===buyTier?" on":"")+'" data-tier="'+lv+'">Lv'+lv+'</button>';
+  if ($("tierChips").innerHTML !== chips) $("tierChips").innerHTML = chips;
+  // overdrive
+  var now = Date.now(), od = $("odBtn"), fill = $("odFill"), txt = $("odText");
+  if (now < S.odUntil){
+    od.classList.add("active"); od.disabled = true;
+    txt.textContent = "⚡ " + t().odActive(Math.ceil((S.odUntil-now)/1000));
+    fill.style.transform = "scaleX(" + Math.min(1,(S.odUntil-now)/60000) + ")";
+  } else if (now < S.odCdUntil){
+    od.classList.remove("active"); od.disabled = true;
+    txt.textContent = "⚡ " + t().odCd(Math.ceil((S.odCdUntil-now)/1000));
+    fill.style.transform = "scaleX(0)";
+  } else {
+    od.classList.remove("active"); od.disabled = false;
+    txt.textContent = "⚡ " + t().overdrive;
+    fill.style.transform = "scaleX(0)";
+  }
+}
+function renderObjective(){
+  var q = t().quests[Math.min(S.quest, 10)];
+  $("objective").innerHTML =
+    '<div class="flag">!</div><div><b>' + t().objective + '：</b>' + q.t + '</div>' +
+    (S.quest < 10 ? '<div class="reward">' + t().reward + '：' + q.r + '</div>' : '');
+}
+function renderGrid(spawnIdx){
+  var grid = $("grid"), html = "";
+  var selLv = selected >= 0 ? S.grid[selected] : 0;
+  for (var i=0;i<bayCount();i++){
+    var lv = S.grid[i] || 0;
+    var cls = "cell" + (lv ? "" : " empty");
+    if (i === selected) cls += " selected";
+    else if (selLv && lv === selLv && lv < MAXTIER) cls += " mergeable";
+    html += '<div class="'+cls+'" data-idx="'+i+'" role="button" aria-label="bay '+(i+1)+'">';
+    if (lv){
+      html += '<div class="tank'+(i===spawnIdx?" spawn":"")+'">' + tankSVG(lv) + '</div>';
+      html += '<div class="lvbadge">Lv'+lv+'</div>';
+      html += '<div class="prodbadge">+'+fmt(tierProd(lv)*prodMult())+'/s</div>';
+    }
+    html += '</div>';
+  }
+  grid.innerHTML = html;
+  renderSelected();
+}
+function renderSelected(){
+  var bar = $("selectedBar");
+  if (selected < 0 || !S.grid[selected]){
+    bar.innerHTML = "<span>" + t().selNone + "</span>";
+    return;
+  }
+  var lv = S.grid[selected];
+  bar.innerHTML = "<span>" + t().selInfo(t().tiers[lv-1], lv, fmt(tierProd(lv)*prodMult())) + "</span>" +
+    '<button class="sell" id="sellBtn">' + t().sell(fmt(sellValue(lv))) + '</button>';
+  $("sellBtn").onclick = function(){
+    addBolts(sellValue(lv));
+    floatText(selected, "+"+fmt(sellValue(lv)), "var(--amber)", 16);
+    S.grid[selected] = 0; selected = -1;
+    sndCoin(); renderGrid(-1); renderAll(false);
+  };
+}
+function renderPanel(){
+  var body = $("tabBody"), html = "";
+  if (tab === "upg"){
+    html += '<div class="secttl">' + t().upgTitle + '</div>';
+    UPGS.forEach(function(u){
+      var lv = S.upg[u.id], maxed = lv >= u.max, cost = upgCost(u);
+      html += '<button class="upg'+(maxed?" maxed":(S.bolts<cost?" cant":""))+'" data-upg="'+u.id+'"'+(maxed?" disabled":"")+'>' +
+        '<span class="ico" style="background:'+u.color+'">' + iconSVG(u.icon) + '</span>' +
+        '<span class="info"><span class="name">' + t().upgs[u.id].n +
+        (lv>0 ? '<span class="lvl">'+t().lvl(lv)+'</span>' : '') + '</span>' +
+        '<span class="desc" style="display:block">' + t().upgs[u.id].d + '</span></span>' +
+        '<span class="cost">' + (maxed ? t().maxed : fmt(cost) + '<small>'+t().costBolts+'</small>') + '</span></button>';
+    });
+    html += '<div class="secttl">' + t().gemTitle + '</div>';
+    GEMUPGS.forEach(function(u){
+      var cost = u.id==="gprod" ? 5+5*S.gemProd : u.id==="gbolts" ? 3 : 2;
+      var extra = u.id==="gprod" && S.gemProd>0 ? '<span class="lvl">'+t().lvl(S.gemProd)+'</span>' : '';
+      html += '<button class="upg'+(S.gems<cost?" cant":"")+'" data-gemupg="'+u.id+'">' +
+        '<span class="ico" style="background:'+u.color+'">' + iconSVG(u.icon) + '</span>' +
+        '<span class="info"><span class="name">' + t().gemUpgs[u.id].n + extra + '</span>' +
+        '<span class="desc" style="display:block">' + t().gemUpgs[u.id].d + '</span></span>' +
+        '<span class="cost" style="color:var(--cyan)">' + cost + '<small>'+t().costGems+'</small></span></button>';
+    });
+  } else if (tab === "contract"){
+    ensureContracts();
+    html += '<div class="secttl">' + t().contractTitle + '</div>';
+    S.contracts.forEach(function(c, i){
+      var have = S.grid.indexOf(c.lv) >= 0;
+      html += '<div class="contract"><div class="ctank">' + tankSVG(c.lv) + '</div>' +
+        '<div class="info"><div class="name">' + t().contractNeed(t().tiers[c.lv-1], c.lv) + '</div>' +
+        '<div class="rew"><b>◆ ' + c.gems + ' ' + t().gems + '</b> · <span class="b">+' + fmt(c.bolts) + ' ' + t().bolts + '</span></div>' +
+        '<div class="rew" style="color:'+(have?"var(--green)":"var(--muted)")+'">' + (have ? t().contractHave : t().contractLack) + '</div></div>' +
+        '<button class="deliver" data-contract="'+i+'"'+(have?"":" disabled")+'>' + t().deliver + '</button></div>';
+    });
+    html += '<button class="reroll" id="rerollBtn">' + t().reroll + '</button>';
+  } else if (tab === "prestige"){
+    var gain = prestigeGain();
+    html += '<div class="prestigebox">' +
+      '<svg class="medal" viewBox="0 0 80 80"><polygon points="40,6 48,26 69,27 53,40 58,61 40,49 22,61 27,40 11,27 32,26" fill="#ffd94d" stroke="#c99612" stroke-width="3" stroke-linejoin="round"/><circle cx="40" cy="38" r="11" fill="#f5b921" stroke="#c99612" stroke-width="2.5"/></svg>' +
+      '<div class="secttl" style="margin-top:4px">' + t().prestigeGain + '</div>' +
+      '<div class="gain">★ ' + gain + '</div>' +
+      '<p>' + t().prestigeDesc + '</p>' +
+      '<p style="color:var(--gold);font-weight:700">' + t().prestigeNow(S.medals) + '</p>' +
+      (gain < 1 ? '<p>' + t().prestigeNeed + '</p>' : '') +
+      '<button class="bigbtn" id="prestigeBtn"'+(gain<1?" disabled":"")+'>' + t().prestigeBtn + '</button></div>';
+  } else {
+    html += '<div class="secttl">' + t().recordStats + '</div><div class="statgrid">' +
+      statBox(t().stRate, fmt(rate())+"/s") + statBox(t().stEarned, fmt(S.stats.earnedTotal)) +
+      statBox(t().stBuys, fmt(S.stats.buys)) + statBox(t().stMerges, fmt(S.stats.merges)) +
+      statBox(t().stContracts, fmt(S.stats.contracts)) +
+      statBox(t().stHighest, S.highestEver ? "Lv"+S.highestEver : "—") +
+      statBox(t().stPrestige, fmt(S.stats.prestiges)) + statBox(t().stTime, fmtTime(S.stats.time)) +
+      '</div>';
+    html += '<div class="secttl">' + t().recordTiers + '</div><div class="tierlist">';
+    for (var lv=1; lv<=MAXTIER; lv++){
+      var known = lv <= S.highestEver;
+      html += '<div class="tierrow'+(known?"":" locked")+'"><div class="tt">' + tankSVG(lv) + '</div>' +
+        '<div class="tn">Lv'+lv+' ' + (known ? t().tiers[lv-1] : t().locked) + '</div>' +
+        '<div class="tp">' + t().perSec(fmt(tierProd(lv))) + '</div></div>';
+    }
+    html += '</div>';
+    html += '<div class="secttl">' + t().recordAch + '</div>';
+    ACH.forEach(function(a, i){
+      html += '<div class="ach'+(S.achDone[i]?" done":"")+'"><div class="dot">' + (S.achDone[i] ? "✓" : "·") + '</div>' +
+        '<div>' + t().achs[i] + '</div><div class="rew">◆ ' + a.g + '</div></div>';
+    });
+  }
+  body.innerHTML = html;
+  // wire panel buttons
+  body.querySelectorAll("[data-upg]").forEach(function(b){
+    b.onclick = function(){
+      var u = UPGS.filter(function(x){return x.id===b.dataset.upg;})[0];
+      buyUpgrade(u);
+    };
+  });
+  body.querySelectorAll("[data-gemupg]").forEach(function(b){
+    b.onclick = function(){ buyGemUpgrade(b.dataset.gemupg); };
+  });
+  body.querySelectorAll("[data-contract]").forEach(function(b){
+    b.onclick = function(){ deliverContract(parseInt(b.dataset.contract,10)); };
+  });
+  var rb = $("rerollBtn");
+  if (rb) rb.onclick = function(){ S.contracts = [makeContract(),makeContract(),makeContract()]; sndTap(); renderPanel(); };
+  var pb = $("prestigeBtn");
+  if (pb) pb.onclick = function(){
+    openModal('<h3>' + t().prestigeConfirmT + '</h3><p>' + t().prestigeConfirm(prestigeGain()) + '</p>' +
+      '<div class="row"><button class="btn-ghost" id="mCancel">' + t().cancel + '</button>' +
+      '<button class="btn-amber" id="mOk">' + t().confirm + '</button></div>');
+    $("mCancel").onclick = closeModal;
+    $("mOk").onclick = function(){ closeModal(); doPrestige(); };
+  };
+}
+function statBox(l, v){ return '<div class="s"><div class="l">'+l+'</div><div class="v">'+v+'</div></div>'; }
+function renderAll(panel){
+  renderHUD(); renderObjective(); renderSelected();
+  if (panel) renderPanel();
+}
+function refreshAffordability(){
+  // lightweight: update cant classes without rebuilding panel
+  document.querySelectorAll("[data-upg]").forEach(function(b){
+    var u = UPGS.filter(function(x){return x.id===b.dataset.upg;})[0];
+    if (u && S.upg[u.id] < u.max) b.classList.toggle("cant", S.bolts < upgCost(u));
+  });
+}
+
+/* ================= Modal ================= */
+function openModal(html){ $("modalBox").innerHTML = html; $("overlay").classList.add("open"); }
+function closeModal(){ $("overlay").classList.remove("open"); }
+$("overlay").addEventListener("click", function(e){ if (e.target === this) closeModal(); });
+
+/* ================= Input: tap & drag ================= */
+var drag = null;
+function cellIdxFromPoint(x, y){
+  var el = document.elementFromPoint(x, y);
+  while (el && !(el.classList && el.classList.contains("cell"))) el = el.parentElement;
+  return el ? parseInt(el.dataset.idx, 10) : -1;
+}
+function tapCell(idx){
+  var lv = S.grid[idx] || 0;
+  if (selected < 0){
+    if (lv){ selected = idx; sndTap(); renderGrid(-1); }
+    return;
+  }
+  if (idx === selected){ selected = -1; renderGrid(-1); return; }
+  var selLv = S.grid[selected];
+  if (lv && lv === selLv){ mergeInto(selected, idx); return; }
+  if (!lv){
+    S.grid[idx] = selLv; S.grid[selected] = 0; selected = idx;
+    sndTap(); renderGrid(-1); return;
+  }
+  selected = idx; sndTap(); renderGrid(-1);
+}
+var gridEl = $("grid");
+gridEl.addEventListener("pointerdown", function(e){
+  var idx = cellIdxFromPoint(e.clientX, e.clientY);
+  if (idx < 0) return;
+  drag = { src:idx, x0:e.clientX, y0:e.clientY, active:false, ghost:null, over:-1 };
+});
+window.addEventListener("pointermove", function(e){
+  if (!drag) return;
+  var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  if (!drag.active && Math.hypot(dx,dy) > 12 && S.grid[drag.src]){
+    drag.active = true;
+    var g = document.createElement("div");
+    g.className = "dragghost";
+    g.innerHTML = tankSVG(S.grid[drag.src]);
+    document.body.appendChild(g);
+    drag.ghost = g;
+    var cell = gridEl.children[drag.src];
+    if (cell) cell.style.opacity = ".35";
+  }
+  if (drag.active){
+    drag.ghost.style.left = e.clientX + "px";
+    drag.ghost.style.top = e.clientY + "px";
+    var over = cellIdxFromPoint(e.clientX, e.clientY);
+    if (over !== drag.over){
+      drag.over = over;
+      Array.prototype.forEach.call(gridEl.children, function(c, i){
+        c.classList.toggle("droptarget", i === over && i !== drag.src);
+      });
+    }
+  }
+});
+window.addEventListener("pointerup", function(e){
+  if (!drag) return;
+  var d = drag; drag = null;
+  if (!d.active){ tapCell(d.src); return; }
+  if (d.ghost) d.ghost.remove();
+  var srcCell = gridEl.children[d.src];
+  if (srcCell) srcCell.style.opacity = "";
+  Array.prototype.forEach.call(gridEl.children, function(c){ c.classList.remove("droptarget"); });
+  var dst = cellIdxFromPoint(e.clientX, e.clientY);
+  if (dst < 0 || dst === d.src){ renderGrid(-1); return; }
+  var srcLv = S.grid[d.src], dstLv = S.grid[dst] || 0;
+  if (dstLv === srcLv){ selected = -1; mergeInto(d.src, dst); }
+  else if (!dstLv){ S.grid[dst] = srcLv; S.grid[d.src] = 0; selected = -1; sndTap(); renderGrid(-1); }
+  else { S.grid[dst] = srcLv; S.grid[d.src] = dstLv; selected = -1; sndTap(); renderGrid(-1); }
+});
+window.addEventListener("pointercancel", function(){
+  if (drag && drag.ghost) drag.ghost.remove();
+  drag = null; renderGrid(-1);
+});
+
+/* ================= Buttons ================= */
+$("buyBtn").onclick = function(){ buyTank(buyTier, false); };
+$("tierChips").addEventListener("click", function(e){
+  var b = e.target.closest("[data-tier]");
+  if (b){ buyTier = parseInt(b.dataset.tier, 10); sndTap(); renderHUD(); }
+});
+$("clickBtn").onclick = function(e){
+  var v = clickValue();
+  addBolts(v); sndTap();
+  var wrap = $("gridWrap").getBoundingClientRect();
+  var x = (e.clientX || wrap.left + wrap.width/2) - wrap.left;
+  floatText({x:Math.max(30,Math.min(wrap.width-30,x)), y:wrap.height - 6}, "+"+fmt(v), "var(--teal)", 16);
+  renderHUD(); refreshAffordability();
+  checkQuests();
+};
+$("odBtn").onclick = function(){
+  var now = Date.now();
+  if (now < S.odUntil || now < S.odCdUntil) return;
+  S.odUntil = now + 30000; S.odCdUntil = now + 30000 + 90000; S.odMult = 2;
+  odNotified = false;
+  sndMerge(); renderGrid(-1); renderHUD();
+};
+$("tabs").addEventListener("click", function(e){
+  var b = e.target.closest("[data-tab]");
+  if (!b) return;
+  tab = b.dataset.tab;
+  document.querySelectorAll(".tab").forEach(function(x){ x.classList.toggle("on", x === b); });
+  sndTap(); renderPanel();
+});
+function applyLang(){
+  document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+  $("brandName").textContent = t().brand;
+  $("langBtn").textContent = LANG === "zh" ? "EN" : "中文";
+  document.querySelectorAll("[data-i18n]").forEach(function(el){
+    var v = t()[el.dataset.i18n];
+    if (typeof v === "string") el.textContent = v;
+  });
+  renderGrid(-1); renderAll(true);
+}
+$("langBtn").onclick = function(){ LANG = LANG === "zh" ? "en" : "zh"; applyLang(); sndTap(); };
+function renderSoundBtn(){
+  $("soundBtn").innerHTML = S.sound
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.5 9.5 0 0 1 0 13"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M16 9l6 6M22 9l-6 6"/></svg>';
+}
+$("soundBtn").onclick = function(){ S.sound = !S.sound; renderSoundBtn(); if (S.sound) sndTap(); };
+$("helpBtn").onclick = function(){
+  openModal('<h3>' + t().helpT + '</h3>' + t().helpBody +
+    '<div class="row"><button class="btn-amber" id="mClose">' + t().close + '</button></div>');
+  $("mClose").onclick = closeModal;
+};
+$("setBtn").onclick = function(){
+  openModal('<h3>' + t().setT + '</h3><p>' + t().setDesc + '</p>' +
+    '<textarea id="saveBox" spellcheck="false"></textarea>' +
+    '<div class="row"><button class="btn-amber" id="expBtn">' + t().exportBtn + '</button>' +
+    '<button class="btn-ghost" id="impBtn">' + t().importBtn + '</button></div>' +
+    '<div class="row"><button class="btn-danger" id="resetBtn">' + t().resetBtn + '</button>' +
+    '<button class="btn-ghost" id="mClose">' + t().close + '</button></div>');
+  $("mClose").onclick = closeModal;
+  $("expBtn").onclick = function(){
+    var code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+    var box = $("saveBox"); box.value = code; box.select();
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(function(){ toast(t().copied, "good"); }, function(){});
+    } else {
+      try{ document.execCommand("copy"); toast(t().copied, "good"); }catch(e){}
+    }
+  };
+  $("impBtn").onclick = function(){
+    try{
+      var data = JSON.parse(decodeURIComponent(escape(atob($("saveBox").value.trim()))));
+      if (!data || !Array.isArray(data.grid) || typeof data.bolts !== "number") throw new Error("bad");
+      var base = freshState();
+      for (var k in base) if (data[k] !== undefined) base[k] = data[k];
+      S = base;
+      while (S.grid.length < bayCount()) S.grid.push(0);
+      S.grid = S.grid.map(function(x){ return Math.max(0, Math.min(MAXTIER, x|0)); });
+      if (!Array.isArray(S.achDone) || S.achDone.length !== ACH.length) S.achDone = new Array(ACH.length).fill(false);
+      if (!Array.isArray(S.contracts)) S.contracts = [];
+      ensureContracts();
+      selected = -1; buyTier = 1;
+      closeModal(); renderSoundBtn(); renderGrid(-1); renderAll(true);
+      toast(t().importOk, "good"); sndCoin();
+    }catch(e){ toast(t().importBad); sndErr(); }
+  };
+  $("resetBtn").onclick = function(){
+    openModal('<h3>' + t().resetConfirmT + '</h3><p>' + t().resetConfirm + '</p>' +
+      '<div class="row"><button class="btn-ghost" id="mCancel">' + t().cancel + '</button>' +
+      '<button class="btn-danger" id="mOk">' + t().confirm + '</button></div>');
+    $("mCancel").onclick = closeModal;
+    $("mOk").onclick = function(){
+      var snd = S.sound;
+      S = freshState(); S.sound = snd;
+      selected = -1; buyTier = 1;
+      ensureContracts(); closeModal();
+      renderGrid(-1); renderAll(true);
+      toast(t().resetDone, "good");
+    };
+  };
+};
+
+/* ================= Main loop ================= */
+var lastTick = Date.now(), secAcc = 0, panelAcc = 0;
+function loop(){
+  var now = Date.now();
+  var dt = Math.min(4*3600, (now - lastTick) / 1000);
+  lastTick = now;
+  S.stats.time += dt;
+  var r = rate();
+  if (r > 0){
+    addBolts(r * dt);
+    if (dt > 30) toast(t().offline(fmt(r * dt)), "good");
+  }
+  // auto assembler
+  if (S.upg.auto > 0){
+    autoTimer += dt;
+    var interval = Math.max(3, 14 - 1.4*S.upg.auto);
+    if (autoTimer >= interval){
+      if (buyTank(1, true)){ autoTimer = 0; }
+      else autoTimer = interval - 1; // retry in 1s
+    }
+  }
+  // magnet crane
+  if (S.upg.crane > 0){
+    craneTimer += dt;
+    var cInt = Math.max(6, 24 - 3*S.upg.crane);
+    if (craneTimer >= cInt){
+      craneTimer = 0;
+      var done = false;
+      for (var lv=1; lv<MAXTIER && !done; lv++){
+        var first = -1;
+        for (var i=0;i<bayCount();i++){
+          if (S.grid[i] === lv){
+            if (first < 0) first = i;
+            else { mergeInto(i, first); done = true; break; }
+          }
+        }
+      }
+    }
+  }
+  // overdrive ready notice
+  if (!odNotified && now >= S.odCdUntil && now >= S.odUntil){
+    odNotified = true;
+    toast(t().odReady, "good"); sndCoin();
+  }
+  secAcc += dt; panelAcc += dt;
+  renderHUD();
+  if (secAcc >= 1){
+    secAcc = 0;
+    refreshAffordability();
+    checkQuests(); checkAch();
+    if (r > 0 && tankCount() > 0){
+      var wrap = $("gridWrap");
+      floatText({x:wrap.clientWidth/2, y:16}, "+"+fmt(r), "rgba(46,230,200,.9)", 15);
+    }
+  }
+  if (panelAcc >= 2){
+    panelAcc = 0;
+    if (tab === "contract" || tab === "prestige" || tab === "record") renderPanel();
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ================= Init ================= */
+ensureContracts();
+renderSoundBtn();
+applyLang();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
